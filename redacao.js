@@ -24,6 +24,20 @@ const REDACAO_EXTRAS = [
     banca: "SEDF",
   },
   {
+    id: "sesdf-atual",
+    titulo: "Atualidades · discursiva SES-DF",
+    proposta:
+      "Treino de discursiva Cebraspe: texto dissertativo de até 30 linhas sobre um tópico atual de saúde, tecnologia ou serviço público. Não é tema oficial da banca.",
+    banca: "SES-DF",
+  },
+  {
+    id: "sedf-caso-suporte",
+    titulo: "Estudo de caso · suporte técnico",
+    proposta:
+      "Treino autoral: a rede de uma escola caiu no horário de aula. Em até 4 itens, diagnostique, contenha, comunique e proponha prevenção. Não é questão oficial da Quadrix.",
+    banca: "SEDF",
+  },
+  {
     id: "controle",
     titulo: "Controle e transparência",
     proposta:
@@ -196,6 +210,39 @@ const REDACAO_RUBRICAS = {
       "Tema de odontologia ou dissertação de atualidades da SEDF.",
     ],
   },
+  sesdf: {
+    id: "sesdf",
+    concurso: "SES-DF",
+    banca: "Cebraspe",
+    cargo: "Analista de Sistemas (discursiva)",
+    tipo: "Texto dissertativo de até 30 linhas, tema comum às especialidades. Atualidades do edital. Não é estudo de caso.",
+    criterios: [
+      "Ficou no tema de atualidades pedido, sem fugir para manual de TI.",
+      "Texto dissertativo, coerente e coeso, no registro culto.",
+      "Até 30 linhas. Treino da nota NPD do Cebraspe.",
+      "Português de prova: grafia, morfossintaxe, vocabulário.",
+    ],
+    evita: [
+      "Estudo de caso da SEDF ou dissertação ENEM com proposta de intervenção obrigatória.",
+      "Copiar questão de treino do app como se fosse tema oficial.",
+    ],
+  },
+  sedfCaso: {
+    id: "sedfCaso",
+    concurso: "SEDF",
+    banca: "Quadrix",
+    cargo: "Gestor · TI Suporte Técnico (estudo de caso)",
+    tipo: "1 questão prática com até 4 itens, em texto dissertativo. Pode cair básico, complementar e/ou específico.",
+    criterios: [
+      "Respondeu cada item do comando, com solução fundamentada.",
+      "Ligou o caso a suporte, segurança, gestão de TI ou legislação do edital 50.",
+      "Texto dissertativo, não lista solta.",
+    ],
+    evita: [
+      "Tratar o estudo de caso como redação de atualidades.",
+      "Usar o recorte de TI Redes (cargo 87) como se fosse o foco.",
+    ],
+  },
   sesodonto: {
     id: "sesodonto",
     concurso: "SES Odontologia",
@@ -235,13 +282,24 @@ function redacaoSalvarChaveGemini(key) {
 
 function redacaoRubricasDe(pessoa, concursos) {
   const ids = Array.isArray(concursos) ? concursos : concursos ? [concursos] : [];
-  const ordem = ["sedf", "pmdf", "tcego", "cgu", "sesodonto"];
+  const ordem = ["sedf", "pmdf", "tcego", "cgu", "sesodonto", "sesdf"];
   const escolhidos = ordem.filter((id) => ids.some((c) => String(c || "").toLowerCase() === id));
   const alvo = escolhidos.length ? escolhidos : ["sedf"];
   const amanda = pessoa === "amanda";
   return alvo
     .map((id) => {
-      if (id === "sedf") return amanda ? { ...REDACAO_RUBRICAS.sedf, cargo: "Nível superior (discursiva de atualidades)" } : REDACAO_RUBRICAS.sedf;
+      if (id === "sedf") {
+        if (amanda) return { ...REDACAO_RUBRICAS.sedf, cargo: "Nível superior (discursiva de atualidades)" };
+        if (ids.includes("sesdf")) {
+          return {
+            ...REDACAO_RUBRICAS.sedf,
+            cargo: "Gestor · TI Suporte Técnico (redação e estudo de caso)",
+            tipo: "Redação e estudo de caso do Edital nº 50/2026. A objetiva é em 06/06/2027; as discursivas, em 22/08/2027.",
+          };
+        }
+        return REDACAO_RUBRICAS.sedf;
+      }
+      if (id === "sesdf") return REDACAO_RUBRICAS.sesdf;
       if (id === "pmdf") return REDACAO_RUBRICAS.pmdf;
       if (id === "tcego") return amanda ? REDACAO_RUBRICAS.tcegoControle : REDACAO_RUBRICAS.tcegoTi;
       if (id === "cgu") return amanda ? REDACAO_RUBRICAS.cguAud : REDACAO_RUBRICAS.cgu;

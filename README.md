@@ -6,7 +6,7 @@ App de estudo para concursos: https://gabriel7z.github.io/CNAPROVADO/
 - Questões, cards estilo Anki, avatar, gráficos e ranking
 - D.Adm: 200 questões (Tópicos 1 a 4, Thállius Moraes) e 200 cards Anki
 - Questões com o link da aula/playlist no YouTube (D.Adm Thállius, PT Noslen, D.Const JC Concursos, TI Emannuelle). O vídeo não fica no app — só o link.
-- Quatro concursos no Gabriel (SEDF, PM DF, TCE-GO e CGU AFFC 2026, 14/09 a 13/10/2026). Gabriel (`ggabriel.ferreira.099@gmail.com`): D.Adm, D.Const, Português, TI e redação. O conteúdo de concurso da Amanda permanece no código para a conta do Gabriel, mas a conta da Amanda não abre esse mapa.
+- Gabriel (`ggabriel.ferreira.099@gmail.com`): plano SES-DF Analista de Sistemas (Cebraspe, 02/05/2027) e SEDF Gestor TI Suporte Técnico (Quadrix, objetiva 06/06/2027, redação e estudo de caso 22/08/2027), de 27/12/2026 a 22/08/2027. Outras contas que não são da Amanda continuam no recorte antigo (SEDF, PM DF, TCE-GO e CGU). O conteúdo de concurso da Amanda permanece no código, mas a conta da Amanda não abre esse mapa.
 - Aba Afinidade: assuntos que valem em todos os concursos marcados, em alguns, ou só em um
 - Conta e ranking na nuvem com Supabase (as questões continuam neste site; o banco guarda pessoas e resultados)
 - A conta da Amanda abre só a residência (Saúde da Família · Odontologia · SES-DF · IADES · 2028): diagnóstico de 20 dias, 50 questões/dia, 1.000 questões de treino autorais, lançamento de nota e regra 85/70. Ela não vê matérias de concurso nem um botão para voltar ao concurso. A conta do Gabriel continua no concurso. As questões de residência são de treino, não oficiais da IADES.

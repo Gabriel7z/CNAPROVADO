@@ -65,6 +65,7 @@ function db() {
   if (!data.planoConcursosPorEmail) data.planoConcursosPorEmail = {};
   if (!data.trilhaPorEmail) data.trilhaPorEmail = {};
   if (!data.residenciaPorEmail) data.residenciaPorEmail = {};
+  if (!data.planoSesSedfMigrado) data.planoSesSedfMigrado = {};
   Object.keys(data.planoConcursoPorEmail).forEach((email) => {
     if (!data.planoConcursosPorEmail[email] && data.planoConcursoPorEmail[email]) {
       const v = data.planoConcursoPorEmail[email];
@@ -219,7 +220,7 @@ function idsMateriasDoRecorte() {
   const api = window.CNAPROVADO_PLANOS;
   const ids = new Set();
   planoConcursosAtuais().forEach((conc) => {
-    (api?.gruposDoConcurso?.(conc, planoIdAtual()) || []).forEach((g) => {
+    (api?.gruposDoConcurso?.(conc, planoIdAtual(), focoPlanoAtual()) || []).forEach((g) => {
       g.itens.forEach((it) => {
         if (it.nav && it.appId) ids.add(it.appId);
       });
@@ -268,7 +269,7 @@ function botaoAddMateria() {
 }
 
 function appendGruposMateria(nav, concurso, lista) {
-  const mapa = window.CNAPROVADO_PLANOS?.blocoProvaDoConcurso?.(concurso, planoIdAtual());
+  const mapa = window.CNAPROVADO_PLANOS?.blocoProvaDoConcurso?.(concurso, planoIdAtual(), focoPlanoAtual());
   const porApp = Object.fromEntries(lista.map((m) => [m.id, m]));
   const usados = new Set();
   (mapa?.grupos || []).forEach((g) => {
@@ -379,6 +380,12 @@ function planoIdAtual() {
   return "gabriel";
 }
 
+function focoPlanoAtual() {
+  if (planoIdAtual() === "amanda") return "amanda";
+  if (contaDoGabriel()) return "ses-sedf";
+  return "legado";
+}
+
 function planoConcursosAtuais() {
   const api = window.CNAPROVADO_PLANOS;
   const email = emailDaConta();
@@ -387,12 +394,13 @@ function planoConcursosAtuais() {
   const mapaArr = data.planoConcursosPorEmail || {};
   const mapaStr = data.planoConcursoPorEmail || {};
   const salvo = email ? mapaArr[email] ?? mapaStr[email] : data.planoConcursos ?? data.planoConcurso;
-  return api?.listaConcursos?.(salvo, pessoa) || concursosPadraoLocal(pessoa);
+  return api?.listaConcursos?.(salvo, pessoa, focoPlanoAtual()) || concursosPadraoLocal(pessoa);
 }
 
 function concursosPadraoLocal(pessoa) {
   const api = window.CNAPROVADO_PLANOS;
-  if (api?.concursosPadrao) return api.concursosPadrao(pessoa);
+  if (api?.concursosPadrao) return api.concursosPadrao(pessoa, focoPlanoAtual());
+  if (focoPlanoAtual() === "ses-sedf") return ["sesdf", "sedf"];
   return pessoa === "amanda" ? ["cgu"] : ["sedf"];
 }
 
@@ -402,7 +410,7 @@ function planoConcursoAtual() {
 
 function chaveConcursosAtual() {
   return (
-    window.CNAPROVADO_PLANOS?.chaveConcursos?.(planoConcursosAtuais(), planoIdAtual()) ||
+    window.CNAPROVADO_PLANOS?.chaveConcursos?.(planoConcursosAtuais(), planoIdAtual(), focoPlanoAtual()) ||
     planoConcursosAtuais().join("+")
   );
 }
@@ -410,7 +418,7 @@ function chaveConcursosAtual() {
 function nomesConcursosAtual() {
   const api = window.CNAPROVADO_PLANOS;
   const ids = planoConcursosAtuais();
-  if (api?.nomesConcursos) return api.nomesConcursos(ids, planoIdAtual());
+  if (api?.nomesConcursos) return api.nomesConcursos(ids, planoIdAtual(), focoPlanoAtual());
   return ids
     .map((id) => api?.CONCURSOS?.[id]?.nome || window.CNAPROVADO_INCIDENCIA?.concursoNome?.[id] || id)
     .join(" · ");
@@ -418,7 +426,7 @@ function nomesConcursosAtual() {
 
 function setPlanoConcursos(ids) {
   const n =
-    window.CNAPROVADO_PLANOS?.listaConcursos?.(ids, planoIdAtual()) || concursosPadraoLocal(planoIdAtual());
+    window.CNAPROVADO_PLANOS?.listaConcursos?.(ids, planoIdAtual(), focoPlanoAtual()) || concursosPadraoLocal(planoIdAtual());
   const email = emailDaConta();
   persist((d) => {
     if (!d.planoConcursosPorEmail) d.planoConcursosPorEmail = {};
@@ -438,11 +446,11 @@ function togglePlanoConcurso(id) {
   const api = window.CNAPROVADO_PLANOS;
   const atual = planoConcursosAtuais();
   const key = String(id || "").toLowerCase();
-  const permitidos = api?.concursosDaPessoa?.(planoIdAtual()) || atual;
+  const permitidos = api?.concursosDaPessoa?.(planoIdAtual(), focoPlanoAtual()) || atual;
   if (!permitidos.includes(key)) return atual;
   const tem = atual.includes(key);
   if (tem && atual.length === 1) return atual;
-  const next = api?.listaConcursos?.(tem ? atual.filter((c) => c !== key) : [...atual, key], planoIdAtual()) || [];
+  const next = api?.listaConcursos?.(tem ? atual.filter((c) => c !== key) : [...atual, key], planoIdAtual(), focoPlanoAtual()) || [];
   if (!next.length) return atual;
   setPlanoConcursos(next);
   return next;
@@ -497,6 +505,9 @@ function planoCargaAtual() {
   const salvo = email ? mapa[email] : db().planoHoras;
   if (!salvo && planoIdAtual() === "amanda" && planoConcursosAtuais().includes("cgu")) {
     return api?.normalizarCarga({ dia: 4, fim: 4 }) || { dia: 4, fim: 4 };
+  }
+  if (!salvo && focoPlanoAtual() === "ses-sedf") {
+    return api?.normalizarCarga({ dia: 2, fim: 4 }) || { dia: 2, fim: 4 };
   }
   return api?.normalizarCarga(salvo) || { dia: 2, fim: 2 };
 }
@@ -633,13 +644,14 @@ function htmlCalendario(api, dias, hoje) {
           const eHoje = c.iso === hoje;
           const eSel = c.iso === sel;
           const feito = diaFeito(c.iso);
+          const eProva = Boolean(c.item.prova);
           const nRev = (c.item.revisoes || []).length;
           const label = `${c.day} de ${m.nome}, ${c.item.materia}: ${c.item.titulo}${
             nRev ? `, ${nRev} revisão(ões)` : ""
           }${feito ? ", feito" : ""}${eHoje ? ", hoje" : ""}`;
           return `<button type="button" class="plano-cal-cell mat-${chave}${eHoje ? " is-hoje" : ""}${
             eSel ? " is-sel" : ""
-          }${feito ? " is-feito" : ""}${nRev ? " tem-revisao" : ""}" data-iso="${c.iso}" aria-label="${esc(
+          }${feito ? " is-feito" : ""}${nRev ? " tem-revisao" : ""}${eProva ? " is-prova" : ""}" data-iso="${c.iso}" aria-label="${esc(
             label
           )}" aria-pressed="${eSel || eHoje ? "true" : "false"}">
             <span class="plano-cal-num">${c.day}</span>
@@ -669,12 +681,21 @@ function htmlCalendario(api, dias, hoje) {
     ["fin", "Finanças"],
     ["lic", "Contratações"],
     ["controle", "Controle"],
+    ["df", "DF"],
+    ["legedu", "LDB"],
+    ["ing", "Inglês"],
+    ["caso", "Estudo de caso"],
+    ["prova", "Prova"],
   ].filter(([chave]) => dias.some((d) => api.materiaChave(d.materia) === chave));
   const legenda = legendas
     .map(([chave, nome]) => `<span class="mat-${chave}">${nome}</span>`)
     .join("");
   return `${mesesHtml}
-    <p class="plano-cal-nota">Toque no dia para ver o que estudar. O pontinho no canto é revisão da curva do esquecimento.</p>
+    <p class="plano-cal-nota">Toque no dia para ver o que estudar. O pontinho no canto é revisão da curva do esquecimento.${
+      focoPlanoAtual() === "ses-sedf"
+        ? " Os dias de prova (02/05, 06/06 e 22/08) aparecem marcados."
+        : ""
+    }</p>
     <div class="plano-legenda" aria-label="Cores das matérias">${legenda}</div>`;
 }
 
@@ -685,13 +706,15 @@ function fmtPct(n) {
 
 function htmlMapaEdital() {
   const api = window.CNAPROVADO_PLANOS;
-  const cards = api?.mapaProva?.(planoIdAtual(), planoConcursosAtuais()) || [];
+  const cards = api?.mapaProva?.(planoIdAtual(), planoConcursosAtuais(), focoPlanoAtual()) || [];
   if (!cards.length) return "";
   const aviso =
     planoConcursosAtuais().length > 1
       ? planoIdAtual() === "amanda"
         ? `<p class="edital-aviso">SES odonto é o foco (clínica, SUS, ética). SEDF entra só nos gerais (PT, D.Adm, CF/LODF). Específico de Analista/Monitor fica para depois do edital.</p>`
-        : `<p class="edital-aviso">A mesma matéria muda de bloco. TI na SEDF é informática de gerais; no TCE-GO do Gabriel é específico.</p>`
+        : focoPlanoAtual() === "ses-sedf"
+          ? `<p class="edital-aviso">TI comum (redes, SQL, segurança, nuvem, governança) vale nos dois. Cebraspe e discursiva ficam na SES-DF; Quadrix, redação e estudo de caso ficam na SEDF. TI Redes não é o foco.</p>`
+          : `<p class="edital-aviso">A mesma matéria muda de bloco. TI na SEDF é informática de gerais; no TCE-GO do Gabriel é específico.</p>`
       : "";
   const html = cards
     .map((c) => {
@@ -728,7 +751,7 @@ function htmlTagsBlocoMateria(materiaId) {
   const api = window.CNAPROVADO_PLANOS;
   return planoConcursosAtuais()
     .map((id) => {
-      const g = api?.blocoDaMateria?.(id, materiaId, planoIdAtual());
+      const g = api?.blocoDaMateria?.(id, materiaId, planoIdAtual(), focoPlanoAtual());
       const nome = api?.CONCURSOS?.[id]?.nome || id;
       if (!g) return `<span class="edital-tag">${esc(nome)}</span>`;
       return `<span class="edital-tag is-${esc(g.id)}">${esc(nome)} · ${esc(g.curto)}</span>`;
@@ -737,7 +760,7 @@ function htmlTagsBlocoMateria(materiaId) {
 }
 
 function htmlMateriasIncidencia(concurso, materias, materiaAtiva) {
-  const mapa = window.CNAPROVADO_PLANOS?.blocoProvaDoConcurso?.(concurso, planoIdAtual());
+  const mapa = window.CNAPROVADO_PLANOS?.blocoProvaDoConcurso?.(concurso, planoIdAtual(), focoPlanoAtual());
   const porId = Object.fromEntries((materias || []).map((m) => [m.id, m]));
   const usados = new Set();
   const btn = (m) =>
@@ -786,6 +809,26 @@ function incidenciaSel() {
   if (!api) return null;
   const permitidos = new Set(planoConcursosAtuais());
   let concursos = (api.concursos() || []).filter((c) => permitidos.has(c.id));
+  if (!concursos.length && focoPlanoAtual() === "ses-sedf") {
+    const nomes = window.CNAPROVADO_PLANOS?.CONCURSOS || {};
+    concursos = planoConcursosAtuais().map((id) => ({ id, nome: nomes[id]?.nome || id }));
+    return {
+      concursos,
+      materias: [{ id: "pt", nome: "Português" }],
+      concurso: concursos[0]?.id || "sedf",
+      materia: "pt",
+      recorte: {
+        concursoNome: nomes[concursos[0]?.id]?.nome || "SES-DF",
+        banca: nomes[concursos[0]?.id]?.banca || "Cebraspe",
+        semContagem: true,
+        total: 0,
+        topicos: [],
+        origem: "edital",
+        recorte: "Sem caderno oficial de 2027 neste app.",
+        fonteUrl: "https://www.cebraspe.org.br/concursos/ses_df_26_especialista",
+      },
+    };
+  }
   if (!concursos.length) concursos = api.concursos() || [];
   let concurso = db().incidenciaConcurso || planoConcursoAtual();
   if (!concursos.some((c) => c.id === concurso)) concurso = concursos[0]?.id || "sedf";
@@ -982,6 +1025,10 @@ function htmlIncidencia() {
     return `<p class="vazio">Não deu para carregar a tabela de incidência.</p>`;
   }
   const { recorte, concursos, materias, concurso, materia } = sel;
+  const avisoFoco =
+    focoPlanoAtual() === "ses-sedf"
+      ? `<p class="edital-aviso">Os números de incidência da SEDF no app vêm do caderno Quadrix 2022. O edital 50/2026 e o da SES-DF 2026 ainda não têm caderno oficial aqui. Use o mapa do edital em Ajustar plano. Questões do app são treino, não prova oficial.</p>`
+      : "";
   const api = window.CNAPROVADO_INCIDENCIA;
   const lei = api?.leitura?.(concurso, materia, optsIncidenciaLeitura());
   const concBtns = concursos
@@ -993,8 +1040,9 @@ function htmlIncidencia() {
   const matBlocos = htmlMateriasIncidencia(concurso, materias, materia);
   const filtro = ui.incidenciaFiltro || "";
   const prioN = recorte.semContagem ? recorte.topicos.length : recorte.topicos.filter((t) => t.prio).length;
-  const bloco = window.CNAPROVADO_PLANOS?.blocoDaMateria?.(concurso, materia, planoIdAtual());
+  const bloco = window.CNAPROVADO_PLANOS?.blocoDaMateria?.(concurso, materia, planoIdAtual(), focoPlanoAtual());
   return `
+    ${avisoFoco}
     <p class="field-label">Concurso</p>
     <div class="plano-switch" id="inc-concursos">${concBtns}</div>
     <div id="inc-materias">${matBlocos}</div>
@@ -1064,9 +1112,10 @@ function renderPlano() {
   const id = planoIdAtual();
   const concursos = planoConcursosAtuais();
   const nomes = nomesConcursosAtual();
-  const meta = api.metaPlano ? api.metaPlano(id, concursos) : api.PLANOS[id];
+  const foco = focoPlanoAtual();
+  const meta = api.metaPlano ? api.metaPlano(id, concursos, foco) : api.PLANOS[id];
   const carga = planoCargaAtual();
-  const dias = api.diasDoPlano(id, carga, concursos);
+  const dias = api.diasDoPlano(id, carga, concursos, foco);
   const hoje = api.hojeIso();
   const feitos = dias.filter((d) => diaFeito(d.iso)).length;
   const deHoje = dias.find((d) => d.iso === hoje) || dias[0];
@@ -1090,18 +1139,46 @@ function renderPlano() {
         ? `Só ${nomes} marcado. Marca mais um em “Vou estudar” para cruzar. Como ler e o mapa das matérias ficam nas gavetas.`
         : `Marcou ${nomes}. Verde vale em todos; cinza é recorte de um só. Como ler fica na gaveta.`;
   } else {
-    const janela = api.janelaDoPlano?.(id, concursos);
+    const janela = api.janelaDoPlano?.(id, concursos, foco);
     const periodo =
-      janela?.inicio === "2026-10-14"
-        ? "14/10 a 12/12/2026 (60 dias, prova 13/12). Meta: 200 itens/dia no recorte que pesa."
-        : "14/09 a 13/10/2026.";
-    $("#plano-kicker").textContent = janela?.dias === 60 ? `Sprint 60 dias · ${meta.dono}` : `Mês 1 · ${meta.dono}`;
+      foco === "ses-sedf"
+        ? "27/12/2026 a 22/08/2027. SES-DF em 02/05; SEDF objetiva em 06/06; redação e estudo de caso em 22/08. Semana: 2h à noite. Fim de semana: revisão ou simulado."
+        : janela?.inicio === "2026-10-14"
+          ? "14/10 a 12/12/2026 (60 dias, prova 13/12). Meta: 200 itens/dia no recorte que pesa."
+          : "14/09 a 13/10/2026.";
+    $("#plano-kicker").textContent =
+      foco === "ses-sedf"
+        ? `SES-DF + SEDF · ${meta.dono}`
+        : janela?.dias === 60
+          ? `Sprint 60 dias · ${meta.dono}`
+          : `Mês 1 · ${meta.dono}`;
     $("#plano-titulo").textContent =
       id === "amanda" ? `Plano da Amanda · ${nomes}` : `Plano do Gabriel · ${nomes}`;
     $("#plano-lead").textContent =
-      concursos.length === 1
-        ? `${meta.materias}. Hoje embaixo. Método, horas, Gabriel/Amanda e o mapa CG/CE ficam em Ajustar plano. ${periodo}`
-        : `${meta.materias}. Cronograma dos ${concursos.length} concursos (${nomes}). Ajustar plano guarda método, horas e o mapa CG/CE. ${periodo}`;
+      foco === "ses-sedf"
+        ? `${meta.materias}. Formação: Análise e Desenvolvimento de Sistemas (ADS). Questões do app são treino, não prova oficial. Matérias sem bateria no app (DF, SUS de concurso, LDB/ECA, inglês técnico) ficam marcadas no mapa do edital. ${periodo}`
+        : concursos.length === 1
+          ? `${meta.materias}. Hoje embaixo. Método, horas, Gabriel/Amanda e o mapa CG/CE ficam em Ajustar plano. ${periodo}`
+          : `${meta.materias}. Cronograma dos ${concursos.length} concursos (${nomes}). Ajustar plano guarda método, horas e o mapa CG/CE. ${periodo}`;
+  }
+  const elFases = $("#plano-fases");
+  if (elFases) {
+    if (foco === "ses-sedf" && vista !== "cai" && vista !== "afin") {
+      const fases = window.CNAPROVADO_SES_SEDF?.SES_SEDF_FASES || [];
+      const hojeFase = window.CNAPROVADO_SES_SEDF?.faseSesSedf?.(hoje)?.id;
+      elFases.classList.remove("hidden");
+      elFases.innerHTML = `<p class="field-label">Fases até as provas</p><ol class="plano-fases-lista">${fases
+        .map(
+          (f) =>
+            `<li class="${f.id === hojeFase ? "is-atual" : ""}"><b>${esc(f.nome)}</b><span>${esc(
+              f.de.slice(8, 10) + "/" + f.de.slice(5, 7) + "/" + f.de.slice(0, 4)
+            )} a ${esc(f.ate.slice(8, 10) + "/" + f.ate.slice(5, 7) + "/" + f.ate.slice(0, 4))}</span><p>${esc(f.lead)}</p></li>`
+        )
+        .join("")}</ol>`;
+    } else {
+      elFases.classList.add("hidden");
+      elFases.innerHTML = "";
+    }
   }
   const elMapa = $("#plano-edital");
   if (elMapa) elMapa.innerHTML = htmlMapaEdital();
@@ -1381,7 +1458,7 @@ function htmlAfinidade() {
 function htmlAfinBlocos(dados) {
   const alvo = dados.escolhidos || planoConcursosAtuais();
   const nMax = dados.nMax || alvo.length || 1;
-  const nomes = window.CNAPROVADO_PLANOS?.nomesConcursos?.(alvo, planoIdAtual()) || nomesConcursosAtual();
+  const nomes = window.CNAPROVADO_PLANOS?.nomesConcursos?.(alvo, planoIdAtual(), focoPlanoAtual()) || nomesConcursosAtual();
   const vazio = dados.assuntos.length
     ? ""
     : `<p class="vazio">Nenhum assunto com esse filtro.</p>`;
@@ -1445,7 +1522,7 @@ function htmlLinkAula(href, texto) {
 
 function htmlAulaCompat(aula) {
   const api = window.CNAPROVADO_INCIDENCIA;
-  const daPessoa = window.CNAPROVADO_PLANOS?.concursosDaPessoa?.(planoIdAtual()) || ["sedf"];
+  const daPessoa = window.CNAPROVADO_PLANOS?.concursosDaPessoa?.(planoIdAtual(), focoPlanoAtual()) || ["sedf"];
   const ordem = (api?.concursoOrdem || daPessoa).filter((id) => daPessoa.includes(id));
   const questoesEm = window.CNAPROVADO_AULAS?.concursosDaAula?.(aula) || ordem;
   const vale = window.CNAPROVADO_AULAS?.valeDaAula?.(aula) || questoesEm;
@@ -1578,7 +1655,7 @@ function htmlCaiBloco(materiaId, concurso) {
     : "";
   const nomeMat = recorte?.materiaNome || ed?.bloco || materiaId;
   const banca = recorte?.banca || lei?.edital?.banca || "";
-  const bloco = window.CNAPROVADO_PLANOS?.blocoDaMateria?.(concurso, materiaId, planoIdAtual());
+  const bloco = window.CNAPROVADO_PLANOS?.blocoDaMateria?.(concurso, materiaId, planoIdAtual(), focoPlanoAtual());
   const blocoTxt = bloco ? ` · ${bloco.titulo}` : "";
   const nEd =
     ed?.nEdital != null
@@ -1618,9 +1695,9 @@ function htmlCaiNaMateria(materiaId) {
 function htmlSwitchConcurso(ativos) {
   const api = window.CNAPROVADO_PLANOS;
   const pessoa = planoIdAtual();
-  const ids = api?.listaConcursos?.(ativos, pessoa) || (Array.isArray(ativos) ? ativos : [ativos || "sedf"]);
+  const ids = api?.listaConcursos?.(ativos, pessoa, focoPlanoAtual()) || (Array.isArray(ativos) ? ativos : [ativos || "sedf"]);
   const soUm = ids.length === 1;
-  const catalogo = (api?.concursosDaPessoa?.(pessoa) || Object.keys(api?.CONCURSOS || {}))
+  const catalogo = (api?.concursosDaPessoa?.(pessoa, focoPlanoAtual()) || Object.keys(api?.CONCURSOS || {}))
     .map((id) => api?.CONCURSOS?.[id])
     .filter(Boolean);
   return catalogo
@@ -1703,7 +1780,7 @@ function renderFiltroConcurso() {
 }
 
 function extraRedacaoDoConcurso(banca, concs) {
-  const ids = window.CNAPROVADO_PLANOS?.listaConcursos?.(concs, planoIdAtual()) || (Array.isArray(concs) ? concs : [concs]);
+  const ids = window.CNAPROVADO_PLANOS?.listaConcursos?.(concs, planoIdAtual(), focoPlanoAtual()) || (Array.isArray(concs) ? concs : [concs]);
   const n = String(banca || "")
     .toLowerCase()
     .replace(/\s+/g, "");
@@ -1716,6 +1793,7 @@ function extraRedacaoDoConcurso(banca, concs) {
       return (n.includes("cgu") || n.includes("affc")) && !n.includes("auditoria");
     }
     if (conc === "sesodonto") return n.includes("ses") || n.includes("odonto") || n.includes("saúde") || n.includes("saude");
+    if (conc === "sesdf") return n.includes("ses-df") || n.includes("sesdf") || n.includes("cebraspe");
     return true;
   });
 }
@@ -2718,12 +2796,12 @@ function parseRedacaoKey(chave) {
 function listaTemasRedacao() {
   const api = window.CNAPROVADO_PLANOS;
   const red = window.CNAPROVADO_REDACAO;
-  const dias = api?.diasDoPlano(planoIdAtual(), planoCargaAtual(), planoConcursosAtuais()) || [];
+  const dias = api?.diasDoPlano(planoIdAtual(), planoCargaAtual(), planoConcursosAtuais(), focoPlanoAtual()) || [];
   const hoje = api?.hojeIso?.() || "";
   const conc = chaveConcursosAtual();
   const concs = planoConcursosAtuais();
   const plano = dias
-    .filter((d) => String(d.materia).startsWith("Redação"))
+    .filter((d) => String(d.materia).startsWith("Redação") || String(d.materia).startsWith("Estudo de caso"))
     .map((d) => ({
       key: redacaoChave("plano", `${conc}|${d.iso}`),
       label: `${d.data.toLocaleDateString("pt-BR", {
@@ -3077,6 +3155,21 @@ function bindRedacaoOnce() {
   });
   $("#redacao-avaliar")?.addEventListener("click", () => {
     avaliarRedacaoAtual();
+  });
+}
+
+function migrarPlanoGabrielSePreciso() {
+  if (focoPlanoAtual() !== "ses-sedf") return;
+  const email = emailDaConta();
+  if (!email) return;
+  if (db().planoSesSedfMigrado?.[email]) return;
+  persist((d) => {
+    if (!d.planoSesSedfMigrado) d.planoSesSedfMigrado = {};
+    if (!d.planoConcursosPorEmail) d.planoConcursosPorEmail = {};
+    if (!d.planoConcursoPorEmail) d.planoConcursoPorEmail = {};
+    d.planoSesSedfMigrado[email] = true;
+    d.planoConcursosPorEmail[email] = ["sesdf", "sedf"];
+    d.planoConcursoPorEmail[email] = "sesdf";
   });
 }
 
@@ -3614,6 +3707,7 @@ function render() {
     renderResidencia();
     return;
   }
+  migrarPlanoGabrielSePreciso();
   persistirConcursosSeMudou();
   renderMaterias();
   renderModos();
