@@ -31,7 +31,7 @@
         document.documentElement.setAttribute("data-theme", t);
       } catch (e) {}
     </script>
-    <link rel="stylesheet" href="styles.css?v=233" />
+    <link rel="stylesheet" href="styles.css?v=242" />
   </head>
   <body>
     <div class="wrap app-shell">
@@ -63,14 +63,23 @@
 
       <aside class="frase-dia hidden" id="frase-dia"></aside>
 
+      <div class="trilha-bar hidden" id="trilha-bar">
+        <p class="field-label">Trilha de estudo</p>
+        <div class="plano-switch" id="trilha-switch" aria-label="Concurso ou residência">
+          <button type="button" class="modo ativo" data-trilha="concurso">Concurso</button>
+          <button type="button" class="modo" data-trilha="residencia">Residência</button>
+        </div>
+        <p class="concurso-hint" id="trilha-hint">O modo concurso continua igual. Residência é a trilha da Amanda para 2028.</p>
+      </div>
+
       <nav class="modos hidden" id="modos-nav" aria-label="Modos">
         <button class="modo ativo" data-modo="plano" type="button">Plano</button>
         <button class="modo" data-modo="questoes" type="button">Questões</button>
-        <button class="modo" data-modo="erros" type="button">Erros</button>
-        <button class="modo" data-modo="cards" type="button">Cards</button>
-        <button class="modo" data-modo="redacao" type="button">Redação</button>
+        <button class="modo so-concurso" data-modo="erros" type="button">Erros</button>
+        <button class="modo so-concurso" data-modo="cards" type="button">Cards</button>
+        <button class="modo so-concurso" data-modo="redacao" type="button">Redação</button>
         <button class="modo" data-modo="desempenho" type="button">Desempenho</button>
-        <button class="modo" data-modo="rank" type="button">Rank</button>
+        <button class="modo so-concurso" data-modo="rank" type="button">Rank</button>
         <button class="modo" data-modo="perfil" type="button">Conta</button>
       </nav>
 
@@ -307,6 +316,13 @@
           <div id="rank-tabela" class="rank-box"></div>
         </section>
 
+        <section id="view-residencia" class="hero hidden">
+          <p class="kicker" id="res-kicker">Diagnóstico · 20 dias</p>
+          <h1 id="res-titulo">Residência · Odontologia</h1>
+          <p class="lead" id="res-lead"></p>
+          <div id="res-corpo"></div>
+        </section>
+
         <section id="view-perfil" class="hero hidden">
           <p class="kicker">Identidade</p>
           <h1>Sua conta</h1>
@@ -326,6 +342,7 @@
           <div class="actions">
             <button id="salvar-perfil" class="primary" type="button">Salvar avatar</button>
           </div>
+          <div class="so-concurso">
           <h2 class="chart-title">Avaliador de redação</h2>
           <p class="lead">
             Quem está logado avalia com a chave do CNAPROVADO no servidor.
@@ -339,16 +356,17 @@
           <div class="actions">
             <button id="salvar-gemini" class="ghost" type="button">Salvar chave</button>
           </div>
+          </div>
         </section>
       </main>
       <nav class="dock hidden" id="dock" aria-label="Atalhos">
         <button data-modo="plano" type="button">Plano</button>
         <button data-modo="questoes" type="button">Questões</button>
-        <button data-modo="erros" type="button">Erros</button>
-        <button data-modo="cards" type="button">Cards</button>
-        <button data-modo="redacao" type="button">Redação</button>
+        <button class="so-concurso" data-modo="erros" type="button">Erros</button>
+        <button class="so-concurso" data-modo="cards" type="button">Cards</button>
+        <button class="so-concurso" data-modo="redacao" type="button">Redação</button>
         <button data-modo="desempenho" type="button">Painel</button>
-        <button data-modo="rank" type="button">Rank</button>
+        <button class="so-concurso" data-modo="rank" type="button">Rank</button>
         <button data-modo="perfil" type="button">Conta</button>
       </nav>
     </div>
@@ -366,6 +384,16 @@
     <script src="questoes-ti-seg.js?v=205"></script>
     <script src="aulas.js?v=233"></script>
     <script src="planejamento.js?v=233"></script>
+    <script src="questoes-res-sbc.js?v=242"></script>
+    <script src="questoes-res-sus.js?v=242"></script>
+    <script src="questoes-res-clinica.js?v=242"></script>
+    <script src="questoes-res-promo.js?v=242"></script>
+    <script src="questoes-res-especiais.js?v=242"></script>
+    <script src="questoes-res-bio.js?v=242"></script>
+    <script src="questoes-res-odontope.js?v=242"></script>
+    <script src="questoes-res-farma.js?v=242"></script>
+    <script src="questoes-res-cancer.js?v=242"></script>
+    <script src="residencia.js?v=242"></script>
     <script src="incidencia.js?v=233"></script>
     <script src="redacao.js?v=233"></script>
     <script src="supabase-config.js"></script>
@@ -373,6 +401,6 @@
     <script src="cloud.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
     <script src="frases.js?v=223"></script>
-    <script src="app.js?v=233"></script>
+    <script src="app.js?v=242"></script>
   </body>
 </html>
