@@ -9,6 +9,7 @@ App de estudo para concursos: https://gabriel7z.github.io/CNAPROVADO/
 - Quatro concursos no Gabriel (SEDF, PM DF, TCE-GO e CGU AFFC 2026, 14/09 a 13/10/2026) e sprint de 60 dias na Amanda (CGU AFFC Auditoria, 14/10 a 12/12/2026, meta 200 itens/dia). Gabriel (`ggabriel.ferreira.099@gmail.com`): D.Adm, D.Const, Português, TI e redação. Amanda: auditoria, controle, D.Adm, D.Const, ética e discursiva (sem TI, sem odontologia neste sprint)
 - Aba Afinidade: assuntos que valem em todos os concursos marcados, em alguns, ou só em um
 - Conta e ranking na nuvem com Supabase (as questões continuam neste site; o banco guarda pessoas e resultados)
+- Nesta ramificação há também a trilha **Residência** da Amanda (Saúde da Família · Odontologia · SES-DF · IADES · 2028): diagnóstico de 20 dias, 50 questões/dia, lançamento de nota e regra 85/70. O modo concurso continua no botão ao lado. Ainda não há banco de questões de residência; o app aponta o Gran Questões (matéria + banca IADES) em vez de inventar itens.
 
 ## Ligar o Supabase (ranking e login)
 

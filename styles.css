@@ -2288,6 +2288,20 @@ select.inc-filtro {
   color: var(--primary-ink);
 }
 
+body.is-residencia .dock {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 720px) {
+  body.is-residencia .wrap {
+    padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.so-concurso.hidden {
+  display: none !important;
+}
+
 @keyframes rise {
   from {
     opacity: 0;
@@ -2531,6 +2545,204 @@ select.inc-filtro {
     font-size: 0.72rem;
     padding: 8px 2px;
     min-height: 44px;
+  }
+}
+
+.trilha-bar {
+  margin: 0 0 12px;
+}
+
+.trilha-bar .field-label {
+  margin-bottom: 6px;
+}
+
+.res-aviso,
+.res-regra-box,
+.res-bloco,
+.res-dia,
+.res-vazio {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin: 0 0 14px;
+  background: var(--card);
+}
+
+.res-aviso {
+  background: color-mix(in srgb, #f59e0b 12%, var(--card));
+  border-color: color-mix(in srgb, #f59e0b 40%, var(--line));
+}
+
+.res-aviso p,
+.res-vazio p,
+.res-bloco p,
+.res-dia p,
+.res-regra-box p {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+
+.res-aviso p:last-child,
+.res-vazio p:last-child,
+.res-bloco p:last-child,
+.res-dia p:last-child,
+.res-regra-box p:last-child {
+  margin-bottom: 0;
+}
+
+.res-aviso a,
+.res-vazio a {
+  color: var(--primary);
+  font-weight: 800;
+}
+
+.res-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 18px;
+}
+
+.res-kpis div {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  background: var(--chip);
+}
+
+.res-kpis b {
+  display: block;
+  font-size: 1.15rem;
+}
+
+.res-kpis span {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.res-regras {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.res-regra {
+  border-radius: 14px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.res-regra.is-revisao,
+.res-selo.is-revisao {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.res-regra.is-erros,
+.res-selo.is-erros {
+  background: color-mix(in srgb, #f59e0b 18%, var(--card));
+  color: #b45309;
+}
+
+.res-regra.is-teoria,
+.res-selo.is-teoria {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.res-selo {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.res-blocos,
+.res-dias {
+  display: grid;
+  gap: 12px;
+}
+
+.res-bloco header,
+.res-dia header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.res-bloco h3,
+.res-dia h3 {
+  margin: 8px 0 6px;
+  font-size: 1.02rem;
+}
+
+.res-dia.hoje {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent);
+}
+
+.res-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.res-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+
+.res-form input {
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  width: 100%;
+}
+
+.res-resultado {
+  margin: 8px 0 0;
+  font-weight: 700;
+}
+
+.res-erro {
+  color: var(--bad);
+  font-weight: 700;
+  margin: 6px 0 0;
+}
+
+.res-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+@media (min-width: 720px) {
+  .res-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .res-regras {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .res-blocos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

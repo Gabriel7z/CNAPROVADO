@@ -19,6 +19,7 @@ const ui = {
   planoAjustes: false,
   navConcurso: null,
   desempenhoMateria: "todas",
+  resMateria: "sbc",
   quiz: { i: 0, respostas: [], bloqueado: false, embaralhar: false, fila: [], fonte: "materia" },
   anki: { i: 0, virado: false, fila: [] },
 };
@@ -61,6 +62,8 @@ function db() {
   if (!data.redacaoPorChave) data.redacaoPorChave = {};
   if (!data.planoConcursoPorEmail) data.planoConcursoPorEmail = {};
   if (!data.planoConcursosPorEmail) data.planoConcursosPorEmail = {};
+  if (!data.trilhaPorEmail) data.trilhaPorEmail = {};
+  if (!data.residenciaPorEmail) data.residenciaPorEmail = {};
   Object.keys(data.planoConcursoPorEmail).forEach((email) => {
     if (!data.planoConcursosPorEmail[email] && data.planoConcursoPorEmail[email]) {
       const v = data.planoConcursoPorEmail[email];
@@ -171,6 +174,7 @@ function mostrar(id) {
     "view-cards",
     "view-desempenho",
     "view-rank",
+    "view-residencia",
     "view-perfil",
   ].forEach((v) => $(`#${v}`).classList.toggle("hidden", v !== id));
 }
@@ -186,6 +190,7 @@ function travarApp(on) {
   $("#materias-nav").classList.toggle("hidden", !on);
   $("#modos-nav").classList.toggle("hidden", !on);
   $("#concurso-bar")?.classList.toggle("hidden", !on);
+  $("#trilha-bar")?.classList.toggle("hidden", !on);
   $("#chip-perfil").classList.toggle("hidden", !on);
   $("#dock")?.classList.toggle("hidden", !on);
   $("#frase-dia")?.classList.toggle("hidden", !on);
@@ -3090,6 +3095,319 @@ function persistirConcursosSeMudou() {
   });
 }
 
+function chaveTrilha() {
+  return emailDaConta() || "local";
+}
+
+function trilhaAtual() {
+  const salvo = db().trilhaPorEmail?.[chaveTrilha()];
+  if (salvo === "residencia" || salvo === "concurso") return salvo;
+  if (emailDaConta().includes("amanda")) return "residencia";
+  return "concurso";
+}
+
+function setTrilha(trilha) {
+  const next = trilha === "residencia" ? "residencia" : "concurso";
+  persist((d) => {
+    if (!d.trilhaPorEmail) d.trilhaPorEmail = {};
+    d.trilhaPorEmail[chaveTrilha()] = next;
+  });
+}
+
+function registrosResidencia() {
+  const mapa = db().residenciaPorEmail?.[chaveTrilha()] || {};
+  return mapa.dias || {};
+}
+
+function salvarRegistroResidencia(iso, feitas, acertos) {
+  persist((d) => {
+    if (!d.residenciaPorEmail) d.residenciaPorEmail = {};
+    const chave = chaveTrilha();
+    if (!d.residenciaPorEmail[chave]) d.residenciaPorEmail[chave] = { dias: {} };
+    if (!d.residenciaPorEmail[chave].dias) d.residenciaPorEmail[chave].dias = {};
+    d.residenciaPorEmail[chave].dias[iso] = {
+      feitas: Number(feitas),
+      acertos: Number(acertos),
+      ts: Date.now(),
+    };
+  });
+}
+
+function renderTrilha() {
+  const atual = trilhaAtual();
+  $$("#trilha-switch [data-trilha]").forEach((btn) => {
+    btn.classList.toggle("ativo", btn.dataset.trilha === atual);
+  });
+  const hint = $("#trilha-hint");
+  if (hint) {
+    hint.textContent =
+      atual === "residencia"
+        ? "Trilha da Amanda: Residência em Saúde da Família, Odontologia, SES-DF, banca IADES, prova 2028. O concurso continua no outro botão."
+        : "Modo concurso, igual ao de sempre. Residência abre o diagnóstico de 20 dias da Amanda.";
+  }
+  document.body.classList.toggle("is-residencia", atual === "residencia");
+  $$(".so-concurso").forEach((el) => el.classList.toggle("hidden", atual === "residencia"));
+}
+
+function htmlAvisoBancoResidencia(bloco) {
+  const api = window.CNAPROVADO_RESIDENCIA;
+  const nome = bloco?.nome || "o bloco do dia";
+  return `<div class="res-aviso">
+    <p><b>Ainda não há banco de questões de residência neste app.</b></p>
+    <p>Não inventamos itens de odontologia nem os apresentamos como questão de prova. Para treinar ${esc(nome)}, usa o Gran Questões, filtra pela matéria e pela banca IADES.</p>
+    <p><a href="${esc(api.RESIDENCIA.granQuestoes)}" target="_blank" rel="noopener noreferrer">Abrir Gran Questões</a></p>
+  </div>`;
+}
+
+function htmlRegrasResidencia() {
+  return `<div class="res-regras" aria-label="Regra de nota depois de cada bloco">
+    <div class="res-regra is-revisao">85% ou mais: só revisão</div>
+    <div class="res-regra is-erros">70% a 84%: revisar erros e seguir nas questões</div>
+    <div class="res-regra is-teoria">Abaixo de 70%: teoria intensiva + questões</div>
+  </div>`;
+}
+
+function htmlSeloRegra(regra) {
+  if (!regra) return "";
+  return `<span class="res-selo is-${esc(regra.id)}">${esc(regra.titulo)}</span>`;
+}
+
+function htmlFormNota(dia, reg) {
+  const api = window.CNAPROVADO_RESIDENCIA;
+  const feitas = reg?.feitas ?? "";
+  const acertos = reg?.acertos ?? "";
+  const pct = api.registroValido(reg) ? api.percentual(reg.acertos, reg.feitas) : null;
+  const regra = api.regraNota(pct);
+  const resultado =
+    pct == null
+      ? `<p class="res-resultado">Ainda sem nota neste dia. Meta: ${dia.meta} questões.</p>`
+      : `<p class="res-resultado">${esc(api.fmtPct(pct))} · ${esc(reg.acertos)} acertos em ${esc(reg.feitas)} questões. ${htmlSeloRegra(regra)}</p>
+         <p>${esc(regra.texto)}</p>`;
+  return `<form class="res-form" data-iso="${esc(dia.iso)}">
+      <label>Questões feitas
+        <input name="feitas" type="number" min="0" step="1" inputmode="numeric" value="${esc(feitas)}" placeholder="${dia.meta}" />
+      </label>
+      <label>Acertos
+        <input name="acertos" type="number" min="0" step="1" inputmode="numeric" value="${esc(acertos)}" placeholder="0" />
+      </label>
+    </form>
+    <div class="res-acoes">
+      <button type="button" class="primary res-salvar" data-iso="${esc(dia.iso)}">Salvar nota do dia</button>
+    </div>
+    <p class="res-erro hidden" data-erro="${esc(dia.iso)}"></p>
+    ${resultado}`;
+}
+
+function renderMateriasResidencia() {
+  const api = window.CNAPROVADO_RESIDENCIA;
+  const nav = $("#materias-nav");
+  nav.innerHTML = "";
+  nav.classList.add("is-grupos");
+  const lab = document.createElement("p");
+  lab.className = "materias-grupo-lab";
+  lab.textContent = "Blocos da residência";
+  nav.appendChild(lab);
+  const row = document.createElement("div");
+  row.className = "materias-grupo-row";
+  api.BLOCOS.forEach((bloco) => {
+    const btn = document.createElement("button");
+    btn.className = `materia is-vazio${bloco.id === ui.resMateria ? " ativa" : ""}`;
+    btn.type = "button";
+    btn.title = `${bloco.nome} — ainda sem banco neste app`;
+    btn.textContent = bloco.sigla;
+    btn.addEventListener("click", () => {
+      ui.resMateria = bloco.id;
+      ui.modo = "questoes";
+      render();
+    });
+    row.appendChild(btn);
+  });
+  nav.appendChild(row);
+}
+
+function renderResidenciaPlano() {
+  const api = window.CNAPROVADO_RESIDENCIA;
+  const info = api.RESIDENCIA;
+  const dias = api.diasResidencia();
+  const regs = registrosResidencia();
+  const hoje = window.CNAPROVADO_PLANOS?.hojeIso?.() || new Date().toISOString().slice(0, 10);
+  const feitos = dias.filter((d) => api.registroValido(regs[d.iso])).length;
+  const feitasTotal = dias.reduce((s, d) => s + (api.registroValido(regs[d.iso]) ? Number(regs[d.iso].feitas) : 0), 0);
+  $("#res-kicker").textContent = "Diagnóstico · 20 dias";
+  $("#res-titulo").textContent = "Plano da Amanda · Residência 2028";
+  $("#res-lead").textContent =
+    `${info.nome} · ${info.area} · ${info.orgao} · banca ${info.banca}. De segunda 28/12/2026 a sábado 16/01/2027, meta de ${info.metaDia} questões por dia.`;
+  const blocosHtml = api.BLOCOS.map((bloco) => {
+    const resumo = api.resumoBloco(bloco, regs);
+    const periodo =
+      bloco.diaIni === bloco.diaFim
+        ? `Dia ${bloco.diaIni}`
+        : `Dias ${bloco.diaIni}–${bloco.diaFim}`;
+      const nota =
+      resumo.pct == null
+        ? "Ainda sem nota neste bloco."
+        : `${api.fmtPct(resumo.pct)} · ${resumo.acertos}/${resumo.feitas} · ${resumo.completo ? "bloco fechado" : `${resumo.diasComNota}/${resumo.dias.length} dias lançados`}`;
+    const regraBloco = resumo.completo ? resumo.regra : null;
+    return `<article class="res-bloco">
+      <header><span>${esc(periodo)}</span><b>${bloco.questoes} questões</b></header>
+      <h3>${esc(bloco.nome)}</h3>
+      <p>${esc(nota)}</p>
+      ${
+        regraBloco
+          ? `<p>${htmlSeloRegra(regraBloco)}</p><p>${esc(regraBloco.texto)}</p>`
+          : resumo.pct != null
+            ? "<p>A regra do bloco entra depois de lançar todos os dias.</p>"
+            : ""
+      }
+    </article>`;
+  }).join("");
+  const diasHtml = dias
+    .map((dia) => {
+      const eHoje = dia.iso === hoje;
+      return `<article class="res-dia${eHoje ? " hoje" : ""}" id="res-dia-${esc(dia.iso)}">
+        <header>
+          <span>Dia ${dia.n} · ${esc(api.fmtDataCurta(dia.iso))}</span>
+          <b>${dia.meta} questões</b>
+        </header>
+        <h3>${esc(dia.bloco.nome)}</h3>
+        <p>${esc(api.fmtDataLonga(dia.iso))}</p>
+        ${htmlFormNota(dia, regs[dia.iso])}
+      </article>`;
+    })
+    .join("");
+  $("#res-corpo").innerHTML = `
+    ${htmlAvisoBancoResidencia()}
+    <div class="res-kpis">
+      <div><b>${feitos}/20</b><span>dias com nota</span></div>
+      <div><b>${info.metaDia}</b><span>questões por dia</span></div>
+      <div><b>1.000</b><span>questões no diagnóstico</span></div>
+      <div><b>${feitasTotal}</b><span>questões lançadas</span></div>
+    </div>
+    <p class="field-label">Regra depois de cada bloco</p>
+    ${htmlRegrasResidencia()}
+    <p class="field-label">Blocos</p>
+    <div class="res-blocos">${blocosHtml}</div>
+    <p class="field-label">Dias do diagnóstico</p>
+    <div class="res-dias">${diasHtml}</div>
+  `;
+  bindResidenciaNotas();
+}
+
+function renderResidenciaQuestoes() {
+  const api = window.CNAPROVADO_RESIDENCIA;
+  const bloco = api.blocoPorId(ui.resMateria) || api.BLOCOS[0];
+  ui.resMateria = bloco.id;
+  $("#res-kicker").textContent = `${bloco.sigla} · banca IADES`;
+  $("#res-titulo").textContent = bloco.nome;
+  $("#res-lead").textContent =
+    "Esta aba ainda não tem questões de residência. O diagnóstico pede 50 por dia; o treino fica fora do app até existir banco aprovado.";
+  $("#res-corpo").innerHTML = `
+    ${htmlAvisoBancoResidencia(bloco)}
+    <div class="res-vazio">
+      <p><b>Meta deste bloco:</b> ${bloco.questoes} questões no diagnóstico (${bloco.diaIni === bloco.diaFim ? `dia ${bloco.diaIni}` : `dias ${bloco.diaIni} a ${bloco.diaFim}`}).</p>
+      <p>No Gran Questões, filtra a matéria correspondente e a banca IADES. Depois lança feitas e acertos no Plano.</p>
+    </div>
+  `;
+}
+
+function renderResidenciaDesempenho() {
+  const api = window.CNAPROVADO_RESIDENCIA;
+  const regs = registrosResidencia();
+  const dias = api.diasResidencia();
+  let feitas = 0;
+  let acertos = 0;
+  dias.forEach((d) => {
+    if (!api.registroValido(regs[d.iso])) return;
+    feitas += Number(regs[d.iso].feitas);
+    acertos += Number(regs[d.iso].acertos);
+  });
+  const pct = api.percentual(acertos, feitas);
+  const regra = api.regraNota(pct);
+  $("#res-kicker").textContent = "Painel do diagnóstico";
+  $("#res-titulo").textContent = "Desempenho da residência";
+  $("#res-lead").textContent =
+    "As notas vêm do que você lança em cada dia do plano. Não há correção automática porque ainda não há banco de questões neste app.";
+  const linhas = api.BLOCOS.map((bloco) => {
+    const resumo = api.resumoBloco(bloco, regs);
+    const nota = resumo.pct == null ? "Sem nota" : `${api.fmtPct(resumo.pct)} · ${resumo.acertos}/${resumo.feitas}`;
+    return `<article class="res-bloco">
+      <header><span>${esc(bloco.sigla)}</span><b>${resumo.diasComNota}/${resumo.dias.length} dias</b></header>
+      <h3>${esc(bloco.nome)}</h3>
+      <p>${esc(nota)}</p>
+      ${
+        resumo.completo && resumo.regra
+          ? `<p>${htmlSeloRegra(resumo.regra)}</p><p>${esc(resumo.regra.texto)}</p>`
+          : resumo.pct != null
+            ? "<p>A regra do bloco entra depois de lançar todos os dias.</p>"
+            : "<p>Lança as notas dos dias deste bloco no Plano.</p>"
+      }
+    </article>`;
+  }).join("");
+  $("#res-corpo").innerHTML = `
+    <div class="res-kpis">
+      <div><b>${feitas}</b><span>questões lançadas</span></div>
+      <div><b>${acertos}</b><span>acertos</span></div>
+      <div><b>${api.fmtPct(pct)}</b><span>aproveitamento</span></div>
+      <div><b>${regra ? regra.titulo : "—"}</b><span>regra geral</span></div>
+    </div>
+    ${htmlRegrasResidencia()}
+    <div class="res-blocos">${linhas}</div>
+  `;
+}
+
+function bindResidenciaNotas() {
+  $$(".res-salvar").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const iso = btn.dataset.iso;
+      const form = document.querySelector(`.res-form[data-iso="${iso}"]`);
+      const erro = document.querySelector(`[data-erro="${iso}"]`);
+      const feitas = Number(form?.feitas?.value);
+      const acertos = Number(form?.acertos?.value);
+      const falha = (msg) => {
+        if (!erro) return;
+        erro.textContent = msg;
+        erro.classList.remove("hidden");
+      };
+      if (!Number.isFinite(feitas) || feitas <= 0) {
+        falha("Informa quantas questões você fez neste dia.");
+        return;
+      }
+      if (!Number.isFinite(acertos) || acertos < 0) {
+        falha("Informa quantas você acertou.");
+        return;
+      }
+      if (acertos > feitas) {
+        falha("Os acertos não podem passar das questões feitas.");
+        return;
+      }
+      salvarRegistroResidencia(iso, feitas, acertos);
+      const y = window.scrollY;
+      renderResidenciaPlano();
+      window.scrollTo(0, y);
+    });
+  });
+}
+
+function renderResidencia() {
+  $("#concurso-bar")?.classList.add("hidden");
+  $("#materias-nav")?.classList.remove("hidden");
+  renderMateriasResidencia();
+  renderModos();
+  if (ui.modo === "perfil") {
+    mostrar("view-perfil");
+    renderPerfil();
+    return;
+  }
+  mostrar("view-residencia");
+  if (ui.modo === "questoes") renderResidenciaQuestoes();
+  else if (ui.modo === "desempenho") renderResidenciaDesempenho();
+  else {
+    ui.modo = "plano";
+    renderModos();
+    renderResidenciaPlano();
+  }
+}
+
 function render() {
   if (!logado()) {
     travarApp(false);
@@ -3101,9 +3419,14 @@ function render() {
     return;
   }
   travarApp(true);
-  persistirConcursosSeMudou();
+  renderTrilha();
   renderFraseDia();
   renderChip();
+  if (trilhaAtual() === "residencia") {
+    renderResidencia();
+    return;
+  }
+  persistirConcursosSeMudou();
   renderMaterias();
   renderModos();
   renderFiltroConcurso();
@@ -3146,6 +3469,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   $$("#modos-nav .modo, #dock [data-modo]").forEach((btn) => {
     btn.addEventListener("click", () => {
       ui.modo = btn.dataset.modo;
+      render();
+    });
+  });
+  $$("#trilha-switch [data-trilha]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setTrilha(btn.dataset.trilha);
+      ui.modo = "plano";
       render();
     });
   });
