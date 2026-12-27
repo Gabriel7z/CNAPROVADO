@@ -20,6 +20,7 @@ const ui = {
   navConcurso: null,
   desempenhoMateria: "todas",
   resMateria: "sbc",
+  resSessao: null,
   quiz: { i: 0, respostas: [], bloqueado: false, embaralhar: false, fila: [], fonte: "materia" },
   anki: { i: 0, virado: false, fila: [] },
 };
@@ -190,7 +191,7 @@ function travarApp(on) {
   $("#materias-nav").classList.toggle("hidden", !on);
   $("#modos-nav").classList.toggle("hidden", !on);
   $("#concurso-bar")?.classList.toggle("hidden", !on);
-  $("#trilha-bar")?.classList.toggle("hidden", !on);
+  $("#trilha-bar")?.classList.add("hidden");
   $("#chip-perfil").classList.toggle("hidden", !on);
   $("#dock")?.classList.toggle("hidden", !on);
   $("#frase-dia")?.classList.toggle("hidden", !on);
@@ -356,7 +357,7 @@ function renderModos() {
 function renderChip() {
   const p = db().perfil;
   $("#chip-face").textContent = p.avatar;
-  $("#chip-nome").textContent = p.nome || "Concurseiro";
+  $("#chip-nome").textContent = p.nome || (planoIdAtual() === "amanda" ? "Amanda" : "Concurseiro");
 }
 
 function emailDaConta() {
@@ -3099,14 +3100,18 @@ function chaveTrilha() {
   return emailDaConta() || "local";
 }
 
+function contaDoGabriel() {
+  const gmail = window.CNAPROVADO_PLANOS?.EMAIL_GABRIEL || "ggabriel.ferreira.099@gmail.com";
+  return emailDaConta() === gmail;
+}
+
 function trilhaAtual() {
-  const salvo = db().trilhaPorEmail?.[chaveTrilha()];
-  if (salvo === "residencia" || salvo === "concurso") return salvo;
-  if (emailDaConta().includes("amanda")) return "residencia";
+  if (planoIdAtual() === "amanda") return "residencia";
   return "concurso";
 }
 
 function setTrilha(trilha) {
+  if (planoIdAtual() === "amanda") return;
   const next = trilha === "residencia" ? "residencia" : "concurso";
   persist((d) => {
     if (!d.trilhaPorEmail) d.trilhaPorEmail = {};
@@ -3125,7 +3130,9 @@ function salvarRegistroResidencia(iso, feitas, acertos) {
     const chave = chaveTrilha();
     if (!d.residenciaPorEmail[chave]) d.residenciaPorEmail[chave] = { dias: {} };
     if (!d.residenciaPorEmail[chave].dias) d.residenciaPorEmail[chave].dias = {};
+    const prev = d.residenciaPorEmail[chave].dias[iso] || {};
     d.residenciaPorEmail[chave].dias[iso] = {
+      ...prev,
       feitas: Number(feitas),
       acertos: Number(acertos),
       ts: Date.now(),
@@ -3135,28 +3142,169 @@ function salvarRegistroResidencia(iso, feitas, acertos) {
 
 function renderTrilha() {
   const atual = trilhaAtual();
-  $$("#trilha-switch [data-trilha]").forEach((btn) => {
-    btn.classList.toggle("ativo", btn.dataset.trilha === atual);
-  });
-  const hint = $("#trilha-hint");
-  if (hint) {
-    hint.textContent =
-      atual === "residencia"
-        ? "Trilha da Amanda: Residência em Saúde da Família, Odontologia, SES-DF, banca IADES, prova 2028. O concurso continua no outro botão."
-        : "Modo concurso, igual ao de sempre. Residência abre o diagnóstico de 20 dias da Amanda.";
-  }
+  $("#trilha-bar")?.classList.add("hidden");
   document.body.classList.toggle("is-residencia", atual === "residencia");
   $$(".so-concurso").forEach((el) => el.classList.toggle("hidden", atual === "residencia"));
 }
 
 function htmlAvisoBancoResidencia(bloco) {
-  const api = window.CNAPROVADO_RESIDENCIA;
-  const nome = bloco?.nome || "o bloco do dia";
+  const nome = bloco?.nome ? ` de ${bloco.nome}` : "";
   return `<div class="res-aviso">
-    <p><b>Ainda não há banco de questões de residência neste app.</b></p>
-    <p>Não inventamos itens de odontologia nem os apresentamos como questão de prova. Para treinar ${esc(nome)}, usa o Gran Questões, filtra pela matéria e pela banca IADES.</p>
-    <p><a href="${esc(api.RESIDENCIA.granQuestoes)}" target="_blank" rel="noopener noreferrer">Abrir Gran Questões</a></p>
+    <p><b>Questões de treino autorais</b></p>
+    <p>Estas são questões de treino escritas para este plano de estudo${esc(nome)}. Não são questões oficiais de prova da IADES.</p>
   </div>`;
+}
+
+function diaSessaoResidencia(blocoId) {
+  const api = window.CNAPROVADO_RESIDENCIA;
+  const dias = api.diasResidencia();
+  const hoje = window.CNAPROVADO_PLANOS?.hojeIso?.() || new Date().toISOString().slice(0, 10);
+  const doBloco = dias.filter((d) => d.blocoId === blocoId);
+  const hojeNoBloco = doBloco.find((d) => d.iso === hoje);
+  if (hojeNoBloco) return hojeNoBloco;
+  const regs = registrosResidencia();
+  return doBloco.find((d) => !api.registroValido(regs[d.iso])) || doBloco[0] || dias[0];
+}
+
+function chaveItemResidencia(q) {
+  return `${q.blocoId || ui.resMateria}:${q.id}`;
+}
+
+function registrarRespostaResidencia(iso, q, acertou) {
+  persist((d) => {
+    if (!d.residenciaPorEmail) d.residenciaPorEmail = {};
+    const chave = chaveTrilha();
+    if (!d.residenciaPorEmail[chave]) d.residenciaPorEmail[chave] = { dias: {} };
+    if (!d.residenciaPorEmail[chave].dias) d.residenciaPorEmail[chave].dias = {};
+    const atual = d.residenciaPorEmail[chave].dias[iso] || { feitas: 0, acertos: 0, itens: {} };
+    if (!atual.itens) atual.itens = {};
+    const item = chaveItemResidencia(q);
+    if (atual.itens[item] != null) return;
+    atual.itens[item] = Boolean(acertou);
+    atual.feitas = Number(atual.feitas || 0) + 1;
+    atual.acertos = Number(atual.acertos || 0) + (acertou ? 1 : 0);
+    atual.ts = Date.now();
+    d.residenciaPorEmail[chave].dias[iso] = atual;
+  });
+}
+
+function iniciarResidenciaQuiz(opts = {}) {
+  const api = window.CNAPROVADO_RESIDENCIA;
+  const bloco = api.blocoPorId(opts.blocoId || ui.resMateria) || api.BLOCOS[0];
+  const dia = opts.iso
+    ? api.diasResidencia().find((d) => d.iso === opts.iso) || diaSessaoResidencia(bloco.id)
+    : diaSessaoResidencia(bloco.id);
+  const lista = opts.blocoInteiro ? api.questoesDoBlocoResidencia(bloco.id) : api.questoesDoDiaResidencia(dia);
+  if (!lista.length) return;
+  ui.resMateria = bloco.id;
+  ui.modo = "quiz";
+  ui.quiz.fonte = "residencia";
+  ui.quiz.i = 0;
+  ui.quiz.respostas = [];
+  ui.quiz.bloqueado = false;
+  ui.quiz.fila = lista.map((q) => ({ materia: bloco.id, qid: q.id, q }));
+  ui.resSessao = { iso: dia.iso, blocoId: bloco.id, blocoInteiro: Boolean(opts.blocoInteiro) };
+  mostrar("view-quiz");
+  renderQuestaoResidencia();
+}
+
+function questaoResidenciaAtual() {
+  return ui.quiz.fila[ui.quiz.i]?.q || null;
+}
+
+function renderQuestaoResidencia() {
+  if (ui.quiz.bloqueado && ui.quiz.respostas.length > ui.quiz.i) return;
+  const q = questaoResidenciaAtual();
+  if (!q) return;
+  const total = ui.quiz.fila.length;
+  const n = ui.quiz.i + 1;
+  $("#progresso-texto").textContent = `Treino ${n} de ${total}`;
+  $("#barra").style.width = `${(n / total) * 100}%`;
+  $("#tema").textContent = `Questão de treino autoral · ${q.tema}`;
+  const aulaEl = $("#quiz-aula");
+  if (aulaEl) {
+    aulaEl.innerHTML = "Não é questão oficial de prova da IADES.";
+    aulaEl.classList.remove("hidden");
+  }
+  $("#enunciado").textContent = q.enunciado;
+  $("#feedback").className = "feedback hidden";
+  $("#proxima").classList.add("hidden");
+  ui.quiz.bloqueado = false;
+  const box = $("#opcoes");
+  box.innerHTML = "";
+  q.alternativas.forEach((alt, idx) => {
+    const btn = document.createElement("button");
+    btn.className = "option";
+    btn.type = "button";
+    btn.textContent = `${letra(idx)}) ${alt}`;
+    btn.addEventListener("click", () => responderResidencia(idx, btn));
+    box.appendChild(btn);
+  });
+}
+
+function responderResidencia(idx, btn) {
+  if (ui.quiz.bloqueado) return;
+  ui.quiz.bloqueado = true;
+  const q = questaoResidenciaAtual();
+  const acertou = idx === q.correta;
+  ui.quiz.respostas.push({ id: q.id, materia: q.blocoId, escolhida: idx, acertou, q });
+  if (ui.resSessao?.iso) registrarRespostaResidencia(ui.resSessao.iso, q, acertou);
+  [...$("#opcoes").children].forEach((el, i) => {
+    el.disabled = true;
+    if (i === q.correta) el.classList.add("right");
+    if (i === idx && !acertou) el.classList.add("wrong");
+  });
+  btn.classList.add("selected");
+  const fb = $("#feedback");
+  fb.className = `feedback ${acertou ? "ok" : "bad"}`;
+  fb.innerHTML = `<b>${acertou ? "Acertou." : "Errou."} Gabarito: ${esc(textoAlt({ ...q, tipo: "me" }, q.correta))}</b><br>${esc(q.explicacao)}`;
+  if (acertou) celebrar("ok");
+  $("#proxima").classList.remove("hidden");
+  $("#proxima").textContent = ui.quiz.i + 1 >= ui.quiz.fila.length ? "Ver resultado" : "Próxima";
+}
+
+function avancarResidencia() {
+  if (ui.quiz.i + 1 >= ui.quiz.fila.length) {
+    renderResultadoResidencia();
+    return;
+  }
+  ui.quiz.i += 1;
+  renderQuestaoResidencia();
+}
+
+function renderResultadoResidencia() {
+  const api = window.CNAPROVADO_RESIDENCIA;
+  const total = ui.quiz.fila.length;
+  const acertos = ui.quiz.respostas.filter((r) => r.acertou).length;
+  const pct = api.percentual(acertos, total);
+  const regra = api.regraNota(pct);
+  const dia = api.diasResidencia().find((d) => d.iso === ui.resSessao?.iso);
+  const reg = registrosResidencia()[ui.resSessao?.iso];
+  ui.modo = "resultado";
+  mostrar("view-result");
+  $("#score").innerHTML = `${acertos}<span>/${total}</span>`;
+  const diaTxt =
+    dia && api.registroValido(reg)
+      ? ` Nota do dia ${dia.n}: ${reg.acertos}/${reg.feitas} · ${api.fmtPct(api.percentual(reg.acertos, reg.feitas))}.`
+      : "";
+  $("#pct").textContent = `${api.fmtPct(pct)} · ${regra ? regra.titulo : "Treino"}.${diaTxt} ${regra ? regra.texto : ""}`;
+  if ((pct || 0) >= 70) celebrar("win");
+  const review = $("#review");
+  review.innerHTML = "";
+  const erros = ui.quiz.respostas.filter((r) => !r.acertou);
+  if (!erros.length) {
+    review.innerHTML = "<p>Você não errou nenhuma nesta bateria de treino.</p>";
+  } else {
+    erros.forEach((r) => {
+      const q = r.q;
+      if (!q) return;
+      const art = document.createElement("article");
+      art.innerHTML = `<h3>${esc(q.tema)}</h3><p>${esc(q.enunciado)}</p><p><b>Sua resposta:</b> ${esc(textoAlt({ ...q, tipo: "me" }, r.escolhida))}<br><b>Gabarito:</b> ${esc(textoAlt({ ...q, tipo: "me" }, q.correta))}</p><p>${esc(q.explicacao)}</p>`;
+      review.appendChild(art);
+    });
+  }
+  $("#ir-erros").classList.add("hidden");
+  $("#inicio").textContent = "Questões";
 }
 
 function htmlRegrasResidencia() {
@@ -3210,10 +3358,11 @@ function renderMateriasResidencia() {
   const row = document.createElement("div");
   row.className = "materias-grupo-row";
   api.BLOCOS.forEach((bloco) => {
+    const n = api.questoesDoBlocoResidencia(bloco.id).length;
     const btn = document.createElement("button");
-    btn.className = `materia is-vazio${bloco.id === ui.resMateria ? " ativa" : ""}`;
+    btn.className = `materia${n ? "" : " is-vazio"}${bloco.id === ui.resMateria ? " ativa" : ""}`;
     btn.type = "button";
-    btn.title = `${bloco.nome} — ainda sem banco neste app`;
+    btn.title = n ? `${bloco.nome} — ${n} questões de treino autorais` : `${bloco.nome} — ainda sem questões`;
     btn.textContent = bloco.sigla;
     btn.addEventListener("click", () => {
       ui.resMateria = bloco.id;
@@ -3271,16 +3420,23 @@ function renderResidenciaPlano() {
         </header>
         <h3>${esc(dia.bloco.nome)}</h3>
         <p>${esc(api.fmtDataLonga(dia.iso))}</p>
+        <div class="res-acoes">
+          <button type="button" class="primary res-fazer-dia" data-iso="${esc(dia.iso)}" data-bloco="${esc(dia.blocoId)}">Fazer as questões do dia</button>
+        </div>
         ${htmlFormNota(dia, regs[dia.iso])}
       </article>`;
     })
     .join("");
+  const voltaGabriel = contaDoGabriel()
+    ? `<div class="actions"><button type="button" class="ghost" id="res-voltar-gabriel">Voltar ao plano de concurso do Gabriel</button></div>`
+    : "";
   $("#res-corpo").innerHTML = `
+    ${voltaGabriel}
     ${htmlAvisoBancoResidencia()}
     <div class="res-kpis">
       <div><b>${feitos}/20</b><span>dias com nota</span></div>
       <div><b>${info.metaDia}</b><span>questões por dia</span></div>
-      <div><b>1.000</b><span>questões no diagnóstico</span></div>
+      <div><b>${api.contagemQuestoesResidencia().totalComSimulado}</b><span>questões de treino no app</span></div>
       <div><b>${feitasTotal}</b><span>questões lançadas</span></div>
     </div>
     <p class="field-label">Regra depois de cada bloco</p>
@@ -3291,23 +3447,46 @@ function renderResidenciaPlano() {
     <div class="res-dias">${diasHtml}</div>
   `;
   bindResidenciaNotas();
+  $("#res-voltar-gabriel")?.addEventListener("click", () => {
+    setPlanoId("gabriel");
+    ui.modo = "plano";
+    render();
+  });
+  $$(".res-fazer-dia").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      ui.resMateria = btn.dataset.bloco;
+      iniciarResidenciaQuiz({ blocoId: btn.dataset.bloco, iso: btn.dataset.iso });
+    });
+  });
 }
 
 function renderResidenciaQuestoes() {
   const api = window.CNAPROVADO_RESIDENCIA;
   const bloco = api.blocoPorId(ui.resMateria) || api.BLOCOS[0];
   ui.resMateria = bloco.id;
-  $("#res-kicker").textContent = `${bloco.sigla} · banca IADES`;
+  const n = api.questoesDoBlocoResidencia(bloco.id).length;
+  const dia = diaSessaoResidencia(bloco.id);
+  const doDia = api.questoesDoDiaResidencia(dia);
+  $("#res-kicker").textContent = `${bloco.sigla} · treino autoral`;
   $("#res-titulo").textContent = bloco.nome;
-  $("#res-lead").textContent =
-    "Esta aba ainda não tem questões de residência. O diagnóstico pede 50 por dia; o treino fica fora do app até existir banco aprovado.";
+  $("#res-lead").textContent = n
+    ? `${n} questões de treino autorais neste bloco. Dá para responder aqui, ver o gabarito na hora e lançar a nota do dia.`
+    : "Ainda não há questões de treino neste bloco.";
   $("#res-corpo").innerHTML = `
     ${htmlAvisoBancoResidencia(bloco)}
     <div class="res-vazio">
-      <p><b>Meta deste bloco:</b> ${bloco.questoes} questões no diagnóstico (${bloco.diaIni === bloco.diaFim ? `dia ${bloco.diaIni}` : `dias ${bloco.diaIni} a ${bloco.diaFim}`}).</p>
-      <p>No Gran Questões, filtra a matéria correspondente e a banca IADES. Depois lança feitas e acertos no Plano.</p>
+      <p><b>Meta deste bloco:</b> ${bloco.questoes} questões no diagnóstico (${bloco.diaIni === bloco.diaFim ? `dia ${bloco.diaIni}` : `dias ${bloco.diaIni} a ${bloco.diaFim}`}). No app: ${n}.</p>
+      <p>Dia sugerido: ${dia.n} · ${esc(api.fmtDataCurta(dia.iso))} · ${doDia.length} questões nesta fatia.</p>
+    </div>
+    <div class="res-acoes">
+      <button type="button" class="primary" id="res-comecar-dia"${doDia.length ? "" : " disabled"}>Fazer as questões do dia</button>
+      <button type="button" class="ghost" id="res-comecar-bloco"${n ? "" : " disabled"}>Treinar o bloco inteiro</button>
     </div>
   `;
+  $("#res-comecar-dia")?.addEventListener("click", () => iniciarResidenciaQuiz({ blocoId: bloco.id, iso: dia.iso }));
+  $("#res-comecar-bloco")?.addEventListener("click", () =>
+    iniciarResidenciaQuiz({ blocoId: bloco.id, iso: dia.iso, blocoInteiro: true })
+  );
 }
 
 function renderResidenciaDesempenho() {
@@ -3326,7 +3505,7 @@ function renderResidenciaDesempenho() {
   $("#res-kicker").textContent = "Painel do diagnóstico";
   $("#res-titulo").textContent = "Desempenho da residência";
   $("#res-lead").textContent =
-    "As notas vêm do que você lança em cada dia do plano. Não há correção automática porque ainda não há banco de questões neste app.";
+    "As notas vêm das questões respondidas no app e do que você lançar no Plano. A regra de 85% e 70% aparece depois de cada bloco fechado.";
   const linhas = api.BLOCOS.map((bloco) => {
     const resumo = api.resumoBloco(bloco, regs);
     const nota = resumo.pct == null ? "Sem nota" : `${api.fmtPct(resumo.pct)} · ${resumo.acertos}/${resumo.feitas}`;
@@ -3396,6 +3575,15 @@ function renderResidencia() {
   if (ui.modo === "perfil") {
     mostrar("view-perfil");
     renderPerfil();
+    return;
+  }
+  if (ui.quiz.fonte === "residencia" && ui.resSessao && ui.modo === "quiz") {
+    mostrar("view-quiz");
+    renderQuestaoResidencia();
+    return;
+  }
+  if (ui.quiz.fonte === "residencia" && ui.resSessao && ui.modo === "resultado") {
+    renderResultadoResidencia();
     return;
   }
   mostrar("view-residencia");
@@ -3469,6 +3657,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   $$("#modos-nav .modo, #dock [data-modo]").forEach((btn) => {
     btn.addEventListener("click", () => {
       ui.modo = btn.dataset.modo;
+      if (ui.quiz.fonte === "residencia") {
+        ui.quiz.fonte = "materia";
+        ui.resSessao = null;
+      }
       render();
     });
   });
@@ -3476,6 +3668,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     btn.addEventListener("click", () => {
       setTrilha(btn.dataset.trilha);
       ui.modo = "plano";
+      ui.quiz.fonte = "materia";
+      ui.resSessao = null;
+      $("#ir-erros")?.classList.remove("hidden");
       render();
     });
   });
@@ -3485,8 +3680,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   aplicarTema(temaAtual());
   $("#comecar").addEventListener("click", iniciar);
-  $("#proxima").addEventListener("click", avancar);
+  $("#proxima").addEventListener("click", () => {
+    if (ui.quiz.fonte === "residencia") avancarResidencia();
+    else avancar();
+  });
   $("#refazer").addEventListener("click", () => {
+    if (ui.quiz.fonte === "residencia") {
+      iniciarResidenciaQuiz({
+        blocoId: ui.resSessao?.blocoId,
+        iso: ui.resSessao?.iso,
+        blocoInteiro: ui.resSessao?.blocoInteiro,
+      });
+      return;
+    }
     if (ui.quiz.fonte === "erros") {
       if (cadernoFiltrado().length) iniciarCaderno();
       else {
@@ -3503,6 +3709,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   $("#inicio").addEventListener("click", () => {
     ui.modo = "questoes";
+    if (ui.quiz.fonte === "residencia") {
+      ui.quiz.fonte = "materia";
+      ui.resSessao = null;
+    }
     render();
   });
   $("#salvar-perfil").addEventListener("click", salvarPerfil);

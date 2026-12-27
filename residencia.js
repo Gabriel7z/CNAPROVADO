@@ -222,6 +222,68 @@ function resumoBloco(bloco, registros) {
   };
 }
 
+function bancoResidencia(id) {
+  const mapa = {
+    sbc: window.QUESTOES_RES_SBC,
+    sus: window.QUESTOES_RES_SUS,
+    clinica: window.QUESTOES_RES_CLINICA,
+    promo: window.QUESTOES_RES_PROMO,
+    especiais: window.QUESTOES_RES_ESPECIAIS,
+    bio: window.QUESTOES_RES_BIO,
+    odontope: window.QUESTOES_RES_ODONTOPE,
+    farma: window.QUESTOES_RES_FARMA,
+    cancer: window.QUESTOES_RES_CANCER,
+  };
+  const lista = mapa[id];
+  return Array.isArray(lista) ? lista : [];
+}
+
+function questoesSimulado() {
+  const fontes = RESIDENCIA_BLOCOS.filter((b) => b.id !== "simulado");
+  const misto = [];
+  let i = 0;
+  while (misto.length < 100) {
+    let avancou = false;
+    fontes.forEach((bloco) => {
+      if (misto.length >= 100) return;
+      const q = bancoResidencia(bloco.id)[i];
+      if (!q) return;
+      avancou = true;
+      misto.push({
+        ...q,
+        id: `${bloco.id}-${q.id}`,
+        blocoId: bloco.id,
+        tema: `${bloco.sigla} · ${q.tema}`,
+      });
+    });
+    if (!avancou) break;
+    i += 1;
+  }
+  return misto;
+}
+
+function questoesDoBlocoResidencia(id) {
+  if (id === "simulado") return questoesSimulado();
+  return bancoResidencia(id).map((q) => ({ ...q, blocoId: id }));
+}
+
+function questoesDoDiaResidencia(dia) {
+  const lista = questoesDoBlocoResidencia(dia.blocoId);
+  const idx = dia.n - dia.bloco.diaIni;
+  return lista.slice(idx * RESIDENCIA.metaDia, idx * RESIDENCIA.metaDia + RESIDENCIA.metaDia);
+}
+
+function contagemQuestoesResidencia() {
+  const porBloco = {};
+  let totalUnicas = 0;
+  RESIDENCIA_BLOCOS.forEach((bloco) => {
+    const n = questoesDoBlocoResidencia(bloco.id).length;
+    porBloco[bloco.id] = n;
+    if (bloco.id !== "simulado") totalUnicas += n;
+  });
+  return { porBloco, totalUnicas, simulado: porBloco.simulado || 0, totalComSimulado: totalUnicas + (porBloco.simulado || 0) };
+}
+
 window.CNAPROVADO_RESIDENCIA = {
   RESIDENCIA,
   BLOCOS: RESIDENCIA_BLOCOS,
@@ -235,4 +297,9 @@ window.CNAPROVADO_RESIDENCIA = {
   fmtDataLonga,
   registroValido,
   resumoBloco,
+  bancoResidencia,
+  questoesDoBlocoResidencia,
+  questoesDoDiaResidencia,
+  questoesSimulado,
+  contagemQuestoesResidencia,
 };
