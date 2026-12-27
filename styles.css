@@ -1370,6 +1370,46 @@ button:active {
   font-size: 0.8rem;
 }
 
+.plano-fases {
+  margin: 14px 0 8px;
+}
+
+.plano-fases-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.plano-fases-lista li {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--card);
+}
+
+.plano-fases-lista li.is-atual {
+  border-color: color-mix(in srgb, #b45309 55%, var(--line));
+  background: color-mix(in srgb, #b45309 12%, var(--card));
+}
+
+.plano-fases-lista b {
+  display: block;
+}
+
+.plano-fases-lista span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin: 2px 0 4px;
+}
+
+.plano-fases-lista p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
 .plano-calendario {
   margin-top: 18px;
   display: grid;
@@ -1493,6 +1533,25 @@ button:active {
 .plano-cal-cell.mat-sus {
   background: color-mix(in srgb, #0284c7 16%, var(--card));
   border-color: color-mix(in srgb, #0284c7 46%, var(--line));
+}
+
+.plano-cal-cell.mat-df,
+.plano-cal-cell.mat-legedu,
+.plano-cal-cell.mat-ing {
+  background: color-mix(in srgb, #8a7a5a 16%, var(--card));
+  border-color: color-mix(in srgb, #8a7a5a 46%, var(--line));
+}
+
+.plano-cal-cell.mat-caso {
+  background: color-mix(in srgb, #be185d 14%, var(--card));
+  border-color: color-mix(in srgb, #be185d 42%, var(--line));
+}
+
+.plano-cal-cell.mat-prova,
+.plano-cal-cell.is-prova {
+  background: color-mix(in srgb, #b45309 22%, var(--card));
+  border-color: color-mix(in srgb, #b45309 55%, var(--line));
+  font-weight: 700;
 }
 
 .plano-cal-cell.mat-etica {
@@ -2234,8 +2293,21 @@ select.inc-filtro {
   background: color-mix(in srgb, #0d9488 16%, var(--card));
 }
 
-.plano-legenda .mat-sus {
-  background: color-mix(in srgb, #0284c7 16%, var(--card));
+.plano-legenda .mat-df,
+.plano-legenda .mat-legedu,
+.plano-legenda .mat-ing {
+  background: color-mix(in srgb, #8a7a5a 18%, var(--card));
+}
+
+.plano-legenda .mat-caso {
+  background: color-mix(in srgb, #be185d 16%, var(--card));
+}
+
+.plano-legenda .mat-prova {
+  background: color-mix(in srgb, #b45309 22%, var(--card));
+}
+
+.plano-legenda .mat-sus {  background: color-mix(in srgb, #0284c7 16%, var(--card));
 }
 
 .plano-legenda .mat-etica {

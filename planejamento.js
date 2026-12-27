@@ -17,10 +17,17 @@ const CONCURSOS = {
     banca: "IBFC (2022) · 2027 a definir",
     cargo: "Cirurgião-dentista",
   },
+  sesdf: {
+    id: "sesdf",
+    nome: "SES-DF",
+    banca: "Cebraspe",
+    cargo: "Analista de Sistemas",
+  },
 };
 
-const CONCURSOS_ORDEM = ["sedf", "pmdf", "tcego", "cgu", "sesodonto"];
+const CONCURSOS_ORDEM = ["sedf", "pmdf", "tcego", "cgu", "sesodonto", "sesdf"];
 const CONCURSOS_GABRIEL = ["sedf", "pmdf", "tcego", "cgu"];
+const CONCURSOS_GABRIEL_SES_SEDF = ["sesdf", "sedf"];
 const CONCURSOS_AMANDA = ["cgu", "sedf", "sesodonto"];
 const CONCURSOS_VELHOS_AMANDA = ["pmdf", "tcego"];
 const CONCURSOS_SPRINT_AMANDA = ["sedf", "sesodonto"];
@@ -1175,8 +1182,13 @@ function materiaChave(materia) {
   if (m.startsWith("portugu")) return "pt";
   if (m === "ti" || m.startsWith("ti ")) return "ti";
   if (m.startsWith("reda")) return "red";
+  if (m.startsWith("estudo de caso") || m.includes("estudo de caso")) return "caso";
+  if (m === "prova" || m.startsWith("prova")) return "prova";
+  if (m.includes("inglês") || m.includes("ingles")) return "ing";
+  if (m.includes("legislação educacional") || m.includes("legislacao educacional")) return "legedu";
+  if (m.includes("distrito federal") || m === "df") return "df";
   if (m.includes("odonto") || m.includes("dent")) return "odonto";
-  if (m.startsWith("sus") || m.includes("saúde coletiva") || m.includes("saude coletiva")) return "sus";
+  if (m.startsWith("sus") || m.includes("saúde coletiva") || m.includes("saude coletiva") || m.includes("saúde pública") || m.includes("saude publica")) return "sus";
   if (m.includes("ética") || m.includes("etica") || m.includes("biosseguran")) return "etica";
   if (m.includes("auditor")) return "aud";
   if (m.includes("orçam") || m.includes("contabil")) return "orc";
@@ -1201,6 +1213,11 @@ function materiaCurta(materia) {
     fin: "Fin",
     lic: "Lic",
     controle: "Ctrl",
+    df: "DF",
+    legedu: "LDB",
+    ing: "Ing",
+    caso: "Caso",
+    prova: "Prova",
   };
   return map[materiaChave(materia)] || String(materia || "").slice(0, 4);
 }
@@ -1243,8 +1260,12 @@ window.CNAPROVADO_PLANOS = {
   CONCURSOS,
   CONCURSOS_ORDEM,
   CONCURSOS_GABRIEL,
+  CONCURSOS_GABRIEL_SES_SEDF,
   CONCURSOS_AMANDA,
   janelaDoPlano,
+  dataDoPlano,
+  horasDoTurno,
+  anexarRevisoes,
   BLOCOS_PROVA,
   BLOCO_TITULO,
   materiaParaApp,
